@@ -1,4 +1,16 @@
-const API_KEY = '4ba5792e3732e4d1c2322853855e9119';
+// 학습용 Open-Meteo 공개 API (API 키 불필요)
+function describeWeather(code) {
+  if (code === 0) return '맑음';
+  if (code === 1) return '대체로 맑음';
+  if (code === 2) return '구름 조금';
+  if (code === 3) return '흐림';
+  if ([45, 48].includes(code)) return '안개';
+  if ([51, 53, 55, 56, 57].includes(code)) return '이슬비';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return '비';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return '눈';
+  if ([95, 96, 99].includes(code)) return '뇌우';
+  return '상태 정보 없음';
+}
 
 const CITIES = {
   seoul: { name: '서울 (Seoul)', lat: 37.5665, lon: 126.9780 },
@@ -28,11 +40,8 @@ document.getElementById('btnFetch').addEventListener('click', () => {
   const cityKey = document.getElementById('citySelect').value;
   const target = CITIES[cityKey];
 
-  // ==========================================================
-  // [수정 1] OpenWeatherMap API 엔드포인트 및 파라미터로 변경
-  // (units=metric: 섭씨온도 / lang=kr: 한국어 상태 설명 / appid: API키)
-  // ==========================================================
-  const url = `https://api.openweathermap.org/data/2.5/weather?lat=${target.lat}&lon=${target.lon}&units=metric&lang=kr&appid=${API_KEY}`;
+  // Open-Meteo 현재 날씨 데이터 (기온, 습도, 풍속, 기상 코드)
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${target.lat}&longitude=${target.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&wind_speed_unit=ms`;
 
   log(`1. fetch() 주문서 발송: ${target.name}`);
   resultCard.classList.add('d-none');
@@ -50,14 +59,12 @@ document.getElementById('btnFetch').addEventListener('click', () => {
       return response.json();
     })
     .then((data) => {
-      // ==========================================================
-      // [수정 2] OpenWeatherMap의 응답 JSON 구조에 맞게 데이터 추출
-      // Open-Meteo(data.current) -> OpenWeatherMap(data.main, data.wind 등)
-      // ==========================================================
-      const temp = data.main.temp;             // 현재 기온 (℃)
-      const humidity = data.main.humidity;     // 습도 (%)
-      const windSpeed = data.wind.speed;       // 풍속 (m/s)
-      const weatherDesc = data.weather[0].description; // 날씨 상태 (예: 맑음, 구름조금)
+      // Open-Meteo 응답에서 현재 날씨 값을 추출
+      if (!data.current) throw new Error('현재 날씨 데이터가 없습니다.');
+      const temp = data.current.temperature_2m;
+      const humidity = data.current.relative_humidity_2m;
+      const windSpeed = data.current.wind_speed_10m;
+      const weatherDesc = describeWeather(data.current.weather_code);
 
       log(`3. JSON 번역 완료! 기온: ${temp}℃ / 습도: ${humidity}% / 상태: ${weatherDesc}`);
 
@@ -67,6 +74,13 @@ document.getElementById('btnFetch').addEventListener('click', () => {
       cityNameEl.textContent = `${target.name} (${weatherDesc})`;
       cityTempEl.textContent = `${temp} ℃`;
       cityExtraEl.textContent = `습도: ${humidity}% | 풍속: ${windSpeed} m/s`;
+      // 데이터 출처 표기
+      const credit = document.createElement('a');
+      credit.href = 'https://open-meteo.com/';
+      credit.target = '_blank';
+      credit.rel = 'noopener noreferrer';
+      credit.textContent = 'Open-Meteo';
+      cityExtraEl.append(' | 출처: ', credit);
       resultCard.classList.remove('d-none');
     })
     .catch((error) => {
